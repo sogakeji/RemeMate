@@ -132,6 +132,36 @@ def _load_runner_module():
     return module
 
 
+def test_role_verification_uses_installed_psycopg2_driver(monkeypatch):
+    runner = _load_runner_module()
+    seen = []
+
+    def fake_create_engine(url):
+        seen.append(url)
+
+        class Engine:
+            def connect(self):
+                raise RuntimeError("stop after recording the driver URL")
+
+            def dispose(self):
+                pass
+
+        return Engine()
+
+    monkeypatch.setattr(runner, "create_engine", fake_create_engine)
+    env = {
+        "MIGRATE_DATABASE_URL": "postgresql://rememate_owner:pw@127.0.0.1:54321/rememate_test",
+        "TEST_DATABASE_URL": "postgresql://rememate:pw@127.0.0.1:54321/rememate_test",
+        "TEST_DISPATCH_DATABASE_URL": "postgresql://rememate_dispatch:pw@127.0.0.1:54321/rememate_test",
+    }
+
+    with pytest.raises(runner.RunnerError):
+        runner._verify_database_contract(env)
+
+    assert seen
+    assert all(url.startswith("postgresql+psycopg2://") for url in seen)
+
+
 def test_role_verification_error_includes_exception_details_without_leaking_credentials(
     monkeypatch,
 ):

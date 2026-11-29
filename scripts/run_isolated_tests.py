@@ -181,14 +181,24 @@ def _sanitize_error_detail(
     return sanitized.strip()
 
 
+def _psycopg2_url(url: str) -> str:
+    if url.startswith("postgresql+psycopg2://"):
+        return url
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
+    raise RunnerError("isolated database role verification failed")
+
+
 def _verify_database_contract(
     env: dict[str, str],
     secrets_to_hide: Iterable[str] = (),
 ) -> None:
+    # SQLAlchemy 2 treats plain postgresql:// as psycopg 3. The project installs
+    # psycopg2, so the role check must name that driver explicitly.
     expected = (
-        (env["MIGRATE_DATABASE_URL"], "rememate_owner", False),
-        (env["TEST_DATABASE_URL"], "rememate", False),
-        (env["TEST_DISPATCH_DATABASE_URL"], "rememate_dispatch", True),
+        (_psycopg2_url(env["MIGRATE_DATABASE_URL"]), "rememate_owner", False),
+        (_psycopg2_url(env["TEST_DATABASE_URL"]), "rememate", False),
+        (_psycopg2_url(env["TEST_DISPATCH_DATABASE_URL"]), "rememate_dispatch", True),
     )
     try:
         for url, role, bypass_rls in expected:
