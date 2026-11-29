@@ -71,6 +71,7 @@ def create_app(config_name=None):
     from app.blueprints.partners import bp as partners_bp
     from app.blueprints.public import bp as public_bp
     from app.blueprints.practice import bp as practice_bp
+    from app.blueprints.mcp import bp as mcp_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
@@ -83,6 +84,8 @@ def create_app(config_name=None):
     app.register_blueprint(reading_bp)
     app.register_blueprint(partners_bp)
     app.register_blueprint(practice_bp)
+    app.register_blueprint(mcp_bp)
+    csrf.exempt(mcp_bp)
 
     # CLI 命令
     from cli.commands import register_commands

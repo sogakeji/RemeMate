@@ -21,6 +21,16 @@ from flask_login import current_user
 from app.extensions import db
 
 
+def bind_rls_user(user_id: int) -> None:
+    """Cache uid on g and bind transaction-local app.current_user_id GUC."""
+    uid = int(user_id)
+    g.rls_uid = uid
+    db.session.execute(
+        text("SELECT set_config('app.current_user_id', :u, true)"),
+        {"u": str(uid)},
+    )
+
+
 def set_request_rls_user():
     """before_request：缓存 uid 到 g，并把 GUC 设到「当前已开事务」上。
 
@@ -29,11 +39,10 @@ def set_request_rls_user():
     session 再设一次 GUC，覆盖这个已开事务；后续 commit 产生的新事务由 after_begin 兜住。
     """
     uid = current_user.id if current_user.is_authenticated else None
-    g.rls_uid = uid
     if uid is not None:
-        db.session.execute(
-            text("SELECT set_config('app.current_user_id', :u, true)"), {"u": str(uid)}
-        )
+        bind_rls_user(uid)
+    else:
+        g.rls_uid = None
 
 
 @event.listens_for(Session, "after_begin")

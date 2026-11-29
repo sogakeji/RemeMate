@@ -183,3 +183,26 @@ def test_consecutive_requests_different_users(app_engine, bypass_engine):
         set_uid(conn, b)
         rows_b = conn.execute(text("SELECT word FROM words")).fetchall()
         assert [r[0] for r in rows_b] == ["beta"]
+
+
+def test_bind_rls_user_sets_g_and_transaction_guc(app, bypass_engine):
+    """bind_rls_user sets g.rls_uid and activates transaction-local FORCE RLS."""
+    from flask import g
+    from app.extensions import db
+    from app.models.word import Word
+    from app.services.rls import bind_rls_user
+
+    a = make_user(bypass_engine, "rls-a@t.com")
+    b = make_user(bypass_engine, "rls-b@t.com")
+    make_word(bypass_engine, a, "alpha")
+    make_word(bypass_engine, b, "beta")
+
+    with app.test_request_context():
+        bind_rls_user(a)
+        assert g.rls_uid == a
+        visible = [w.word for w in Word.query.all()]
+        assert visible == ["alpha"]
+        db.session.commit()
+        # After commit, the after_begin listener preserves the GUC via g.rls_uid.
+        visible_after_commit = [w.word for w in Word.query.all()]
+        assert visible_after_commit == ["alpha"]

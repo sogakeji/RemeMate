@@ -1,4 +1,9 @@
 documents:
+  - path: docs/plans/2026-11-28-experimental-mcp.md
+    read_when: 需要核对实验性单用户 MCP 的范围、认证、工具契约或已接受的残留风险时
+    role: plan
+    status: deployed_838938b_unmerged
+
   - path: docs/plans/2026-09-06-d02-learning-observation.md
     read_when: 需要核对当前 D02 聚合口径、隐私边界、验证证据或未提交实现时
     role: plan

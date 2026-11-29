@@ -128,3 +128,51 @@ def test_production_config_rejects_short_secret(monkeypatch):
 
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
         get_config("production")
+
+
+def test_production_config_allows_omitted_or_placeholder_mcp_config(monkeypatch):
+    _set_production_env(monkeypatch)
+    monkeypatch.delenv("MCP_API_TOKEN", raising=False)
+    monkeypatch.delenv("MCP_USER_EMAIL", raising=False)
+    monkeypatch.delenv("MCP_USER_ID", raising=False)
+
+    cfg = get_config("production")
+
+    assert cfg.MCP_API_TOKEN is None
+    assert cfg.MCP_USER_EMAIL is None
+    assert cfg.MCP_USER_ID is None
+
+    monkeypatch.setenv("MCP_API_TOKEN", "CHANGE_ME")
+    cfg_placeholder = get_config("production")
+    assert cfg_placeholder.MCP_API_TOKEN is None
+
+
+def test_production_config_accepts_strong_mcp_token_and_user(monkeypatch):
+    _set_production_env(monkeypatch)
+    token = "m" * 32
+    monkeypatch.setenv("MCP_API_TOKEN", token)
+    monkeypatch.setenv("MCP_USER_EMAIL", "owner@example.com")
+    monkeypatch.setenv("MCP_USER_ID", "7")
+
+    cfg = get_config("production")
+
+    assert cfg.MCP_API_TOKEN == token
+    assert cfg.MCP_USER_EMAIL == "owner@example.com"
+    assert cfg.MCP_USER_ID == "7"
+
+
+def test_production_config_rejects_short_mcp_token(monkeypatch):
+    _set_production_env(monkeypatch)
+    monkeypatch.setenv("MCP_API_TOKEN", "too-short-token")
+
+    with pytest.raises(RuntimeError, match="MCP_API_TOKEN"):
+        get_config("production")
+
+
+@pytest.mark.parametrize("env_name", ["development", "testing"])
+def test_non_production_configs_expose_mcp_attributes(env_name):
+    cfg = get_config(env_name)
+
+    assert cfg.MCP_API_TOKEN is None
+    assert cfg.MCP_USER_EMAIL is None
+    assert cfg.MCP_USER_ID is None

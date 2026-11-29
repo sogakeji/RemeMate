@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -15,6 +17,7 @@ import time
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = "postgres:16"
@@ -124,13 +127,14 @@ def _published_port(container_id: str) -> int:
 def _database_environment(
     port: int, passwords: dict[str, str],
 ) -> tuple[dict[str, str], list[str]]:
-    app_url = f"postgresql://rememate:{passwords['app']}@127.0.0.1:{port}/rememate_test"
+    # Name psycopg2 explicitly. Plain postgresql:// now resolves to psycopg 3.
+    app_url = f"postgresql+psycopg2://rememate:{passwords['app']}@127.0.0.1:{port}/rememate_test"
     dispatch_url = (
-        f"postgresql://rememate_dispatch:{passwords['dispatch']}"
+        f"postgresql+psycopg2://rememate_dispatch:{passwords['dispatch']}"
         f"@127.0.0.1:{port}/rememate_test"
     )
     owner_url = (
-        f"postgresql://rememate_owner:{passwords['owner']}"
+        f"postgresql+psycopg2://rememate_owner:{passwords['owner']}"
         f"@127.0.0.1:{port}/rememate_test"
     )
     env = _clean_environment()
@@ -148,11 +152,54 @@ def _database_environment(
     return env, list(passwords.values())
 
 
-def _verify_database_contract(env: dict[str, str]) -> None:
+_POSTGRES_URL_RE = re.compile(r"postgres(?:ql)?(?:\+[a-zA-Z0-9_]+)?://[^\s\"'<>]+")
+_CREDENTIAL_URL_RE = re.compile(r"([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@")
+
+
+def _sanitize_error_detail(
+    message: str,
+    *,
+    urls: Iterable[str] = (),
+    secrets_to_hide: Iterable[str] = (),
+) -> str:
+    sanitized = message
+    extracted_secrets: list[str] = []
+    for url in urls:
+        if not url:
+            continue
+        sanitized = sanitized.replace(url, "[REDACTED_URL]")
+        try:
+            password = make_url(url).password
+        except Exception:
+            password = None
+        if password:
+            extracted_secrets.append(password)
+    sanitized = _POSTGRES_URL_RE.sub("[REDACTED_URL]", sanitized)
+    sanitized = _CREDENTIAL_URL_RE.sub(r"\1[REDACTED]@", sanitized)
+    for secret in (*secrets_to_hide, *extracted_secrets):
+        if secret:
+            sanitized = sanitized.replace(secret, "[REDACTED]")
+    return sanitized.strip()
+
+
+def _psycopg2_url(url: str) -> str:
+    if url.startswith("postgresql+psycopg2://"):
+        return url
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg2://" + url[len("postgresql://"):]
+    raise RunnerError("isolated database role verification failed")
+
+
+def _verify_database_contract(
+    env: dict[str, str],
+    secrets_to_hide: Iterable[str] = (),
+) -> None:
+    # SQLAlchemy 2 treats plain postgresql:// as psycopg 3. The project installs
+    # psycopg2, so the role check must name that driver explicitly.
     expected = (
-        (env["MIGRATE_DATABASE_URL"], "rememate_owner", False),
-        (env["TEST_DATABASE_URL"], "rememate", False),
-        (env["TEST_DISPATCH_DATABASE_URL"], "rememate_dispatch", True),
+        (_psycopg2_url(env["MIGRATE_DATABASE_URL"]), "rememate_owner", False),
+        (_psycopg2_url(env["TEST_DATABASE_URL"]), "rememate", False),
+        (_psycopg2_url(env["TEST_DISPATCH_DATABASE_URL"]), "rememate_dispatch", True),
     )
     try:
         for url, role, bypass_rls in expected:
@@ -174,7 +221,15 @@ def _verify_database_contract(env: dict[str, str]) -> None:
     except RunnerError:
         raise
     except Exception as exc:
-        raise RunnerError("isolated database role verification failed") from exc
+        detail = _sanitize_error_detail(
+            str(exc),
+            urls=(url for url, _, _ in expected),
+            secrets_to_hide=secrets_to_hide,
+        )
+        suffix = f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+        raise RunnerError(
+            f"isolated database role verification failed: {suffix}"
+        ) from exc
 
 
 def _run_visible(command: list[str], env: dict[str, str], secrets_to_hide: list[str]) -> int:
@@ -258,7 +313,7 @@ def _run_in_container(args: argparse.Namespace) -> int:
             _bootstrap(container_id, passwords, args.database_timezone)
             port = _published_port(container_id)
             env, hidden = _database_environment(port, passwords)
-            _verify_database_contract(env)
+            _verify_database_contract(env, hidden)
 
             migration_rc = _run_visible(
                 [sys.executable, "-m", "flask", "db", "upgrade"], env, hidden,
