@@ -2,17 +2,17 @@ workspace:
   git_root: .
 
 checkpoint:
-  recorded_at_head: 6c0d0e462a1dbe2569f9d8cb1560241c7ce63f3e
-  recorded_at_branch: master
+  recorded_at_head: 8046d784770c219b72a065b219fc65b6550ad076
+  recorded_at_branch: feature/experimental-mcp
   worktree_fingerprint: null
-  phase: SEO S01 已部署，两篇核心文章等待 Google 收录
+  phase: 实验性单用户 MCP 已部署并启用，等待合并 master
 
 maintenance:
-  status: clean_deployed
+  status: deployed_branch_ahead_of_master
   reasons:
-    - 产品代码 6c0d0e4 已在本地、origin 和生产 master
-    - onlytest 一次性 PostgreSQL 定向测试 21 passed；未运行全量 pytest
-    - 生产已备份；strict doctor、服务、内外 HTTPS healthz、元信息和服务日志检查通过
-    - 两篇英文核心文章 Google 实时测试通过；请求结果见当前 SEO 计划
-    - 本快照由其后的 docs-only 收口提交固化；该提交不改变运行时代码
+    - 生产 /srv/rememate 部署在 838938b；origin/master 仍是 9d74b36
+    - 838938b 之后的 commit 只改 isolated test runner 和 GitHub Actions
+    - GitHub Actions isolated-tests 在 8046d78 全绿
+    - MCP 已为 shinypig88@gmail.com 启用；token 不在仓库中
+    - 部署前数据库与 Git bundle 备份已做，migration 保持 e9f0a1b2c3d4
   changed_paths: []

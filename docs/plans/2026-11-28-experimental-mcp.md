@@ -1,6 +1,6 @@
 # Experimental Single-User MCP Server — Implementation Spec & Ticket Plan
 
-- **Status:** Draft (Plan Only — not yet implemented)
+- **Status:** Deployed on production as `838938b` and enabled for one configured user. Later commits on `feature/experimental-mcp` only change the test runner and GitHub Actions. Not yet merged to `master`.
 - **Date:** 2026-11-28
 - **Scope:** Experimental, single-user (owner only) MCP endpoint inside the existing RemeMate Flask app so an external AI agent (e.g., in Discord) can add vocabulary and example sentences without manual web login/typing.
 
@@ -332,3 +332,5 @@ The following items were noted during spec review and are intentionally left out
 - **Intake UI routes:** Existing `/intake` views are unchanged; `source_type="mcp"` records are stored as standard `IntakeSource` rows without custom intake-route handling.
 - **Protocol-version negotiation:** `initialize` returns a fixed `protocolVersion` (`"2025-03-26"`) without negotiating older/newer client versions.
 - **Import quota / rate limiting:** `add_words` does not deduct from `UserQuota.imports_today` or enforce per-day MCP rate limits beyond the 20-item batch cap and 256 KB payload limit.
+- **Concurrent definition append:** Two overlapping `add_words` calls can both load the same existing word, pass the duplicate check, and insert the same new definition. Neither the model nor the migrations enforce definition uniqueness. Accepted as a residual risk for this single-user experiment; no row lock is added. Source: Codex P2 review on PR #2, `app/services/mcp_tools.py`.
+- **Disabled-route method disclosure:** `PUT`, `DELETE`, and `PATCH` on `/mcp` still receive Werkzeug's HTML 405 when MCP is disabled, so they reveal that the route exists. Authenticated `HEAD` falls through to the content-type check. Recorded as a minor leftover, not fixed in this slice.
