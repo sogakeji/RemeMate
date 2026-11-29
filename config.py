@@ -106,6 +106,11 @@ class BaseConfig:
     OPENAI_BASE_URL = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
     OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
 
+    # Experimental single-user MCP endpoint (disabled when MCP_API_TOKEN is unset)
+    MCP_API_TOKEN = optional_configured("MCP_API_TOKEN")
+    MCP_USER_EMAIL = optional_configured("MCP_USER_EMAIL")
+    MCP_USER_ID = optional_configured("MCP_USER_ID")
+
     WTF_CSRF_ENABLED = True
 
 
@@ -162,6 +167,12 @@ class ProductionConfig(BaseConfig):
         self.OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
         if not (self.DEEPSEEK_API_KEY or self.OPENAI_API_KEY):
             raise RuntimeError("生产环境必须设置 DEEPSEEK_API_KEY 或 OPENAI_API_KEY，且不能使用占位值。")
+
+        self.MCP_API_TOKEN = optional_configured("MCP_API_TOKEN")
+        if self.MCP_API_TOKEN is not None and len(self.MCP_API_TOKEN) < 32:
+            raise RuntimeError("生产环境 MCP_API_TOKEN 至少 32 字符。")
+        self.MCP_USER_EMAIL = optional_configured("MCP_USER_EMAIL")
+        self.MCP_USER_ID = optional_configured("MCP_USER_ID")
 
 
 _CONFIGS = {
