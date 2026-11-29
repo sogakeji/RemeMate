@@ -127,13 +127,14 @@ def _published_port(container_id: str) -> int:
 def _database_environment(
     port: int, passwords: dict[str, str],
 ) -> tuple[dict[str, str], list[str]]:
-    app_url = f"postgresql://rememate:{passwords['app']}@127.0.0.1:{port}/rememate_test"
+    # Name psycopg2 explicitly. Plain postgresql:// now resolves to psycopg 3.
+    app_url = f"postgresql+psycopg2://rememate:{passwords['app']}@127.0.0.1:{port}/rememate_test"
     dispatch_url = (
-        f"postgresql://rememate_dispatch:{passwords['dispatch']}"
+        f"postgresql+psycopg2://rememate_dispatch:{passwords['dispatch']}"
         f"@127.0.0.1:{port}/rememate_test"
     )
     owner_url = (
-        f"postgresql://rememate_owner:{passwords['owner']}"
+        f"postgresql+psycopg2://rememate_owner:{passwords['owner']}"
         f"@127.0.0.1:{port}/rememate_test"
     )
     env = _clean_environment()
