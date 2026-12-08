@@ -36,6 +36,18 @@
       <div class="card-word" style="font-size:32px;margin-bottom:8px;color:var(--success-color);">{{ stats.reviewed_today }}</div>
       <div style="color:var(--text-secondary);font-size:13px;">{{ _('stats.reviewed_today') }}</div>
     </div>
+    {% if momentum %}
+    <div class="word-card" style="text-align:center;padding:20px;margin-bottom:0;border-left:4px solid var(--warning-color);">
+      <div class="card-word" style="font-size:32px;margin-bottom:8px;">🔥 {{ momentum.streak_days }}</div>
+      <div style="color:var(--text-secondary);font-size:13px;">{{ _('stats.streak', best=momentum.best_streak) }}</div>
+    </div>
+    <div class="word-card" style="text-align:center;padding:20px;margin-bottom:0;border-left:4px solid var(--primary-color);">
+      <div class="card-word" style="font-size:32px;margin-bottom:8px;">
+        {% if momentum.retention is not none %}{{ (momentum.retention * 100) | round | int }}%{% else %}—{% endif %}
+      </div>
+      <div style="color:var(--text-secondary);font-size:13px;">{{ _('stats.retention') }}</div>
+    </div>
+    {% endif %}
   </div>
 
   <div class="word-card" style="text-align:center;">

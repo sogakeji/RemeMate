@@ -219,6 +219,36 @@ def lookup(doc_id):
                            document=document)
 
 
+@bp.post("/reading/lookups/<int:lookup_id>/learn")
+@login_required
+def learn_now(lookup_id):
+    """立即学习：跳过候选审核，直接入库并进入复习。JSON 给阅读器，表单回退到原文。"""
+    try:
+        result = reading_svc.learn_lookup_now(_uid(), lookup_id)
+    except reading_svc.ReadingNotFound:
+        abort(404)
+
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
+    if result["state"] == "existing-word":
+        message = _("reading.existing_word")
+        if is_ajax:
+            return {"ok": False, "state": "existing-word", "message": message}
+        flash(message)
+        return redirect(url_for("reading.index"))
+
+    message = _("reading.learned", term=result["term"])
+    if is_ajax:
+        return {
+            "ok": True,
+            "state": "learned",
+            "term": result["term"],
+            "word_id": result["word_id"],
+            "message": message,
+        }
+    flash(message)
+    return redirect(url_for("reading.index"))
+
+
 @bp.post("/reading/lookups/<int:lookup_id>/add-candidate")
 @login_required
 def add_candidate(lookup_id):

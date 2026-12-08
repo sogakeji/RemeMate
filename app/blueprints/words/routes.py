@@ -13,6 +13,8 @@ from app.i18n import localized_language_names, translate as _
 from app.services import words as words_svc
 from app.services import llm as llm_svc
 from app.services import review_links
+from app.services import review_card as review_card_svc
+from app.services import momentum as momentum_svc
 from app.services import review_stories as review_stories_svc
 from app.services import review_story_orchestration as story_orchestration_svc
 from app.blueprints.words.forms import LanguageChoiceForm
@@ -74,6 +76,17 @@ def _current_review_word():
 
 def _review_story_summary():
     return review_stories_svc.get_daily_review_story_summary(_uid())
+
+
+def _card(word, **extra):
+    """渲染复习卡片段；间隔预告/原句出处/动力条统一由 review_card 提供。"""
+    lang = words_svc.get_current_language(_uid())
+    return render_template(
+        "review/_card.html",
+        word=word,
+        **review_card_svc.card_context(_uid(), word, lang),
+        **extra,
+    )
 
 
 @bp.get("/words/add")
@@ -304,6 +317,7 @@ def review():
         word=word,
         previous_available=_previous_available(word),
         review_story_summary=_review_story_summary(),
+        **review_card_svc.card_context(_uid(), word, lang),
     )
 
 
@@ -311,9 +325,8 @@ def review():
 @login_required
 def current_review_card():
     word = _current_review_word()
-    return render_template(
-        "review/_card.html",
-        word=word,
+    return _card(
+        word,
         previous_available=_previous_available(word),
         review_story_summary=_review_story_summary(),
     )
@@ -325,7 +338,7 @@ def previous_review_card():
     word = _previous_review_word()
     if word is None:
         abort(404)
-    return render_template("review/_card.html", word=word, is_previous=True)
+    return _card(word, is_previous=True)
 
 
 @bp.route("/review/<int:word_id>/grade", methods=["POST"])
@@ -348,11 +361,11 @@ def grade(word_id):
     nxt = words_svc.get_due_words(_uid(), limit=1, language_code=lang)
     # HTMX：返回下一张卡片片段（无则完成提示）
     word = nxt[0] if nxt else None
-    return render_template(
-        "review/_card.html",
-        word=word,
+    return _card(
+        word,
         previous_available=_previous_available(word),
         review_story_summary=_review_story_summary(),
+        just_graded=result.applied,
     )
 
 
@@ -426,5 +439,7 @@ def stats():
     lang = words_svc.get_current_language(_uid())
     return render_template("words/stats.html",
                            stats=words_svc.get_stats(_uid(), language_code=lang),
+                           momentum=(momentum_svc.get_momentum(_uid(), lang)
+                                     if lang else None),
                            current_language=lang,
                            lang_name=localized_language_names().get(lang, lang) if lang else None)

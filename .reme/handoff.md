@@ -1,5 +1,11 @@
 # Current handoff
 
+> 新增 2026-12-08：分支 `feature/learning-loop-v2`（自 `feature/experimental-mcp@c9a672b`）已本地提交，未推送、未部署、无迁移。
+> 内容：首页动力条（连续天数/每日目标/待复习）、复习卡一键翻面+快捷键+间隔预告+阅读原句出处、完成页下一步、
+> easy 毕业奖励（4 天/10 天）、设置页每日目标、阅读器「立即学习」+ 原句朗读/慢速/跟读、统计页连续与记住率；
+> 修复复习卡释义为空时渲染「None」。计划与发现：[learning-loop-v2](../docs/plans/2026-12-08-learning-loop-v2.md)。
+> onlytest 全量通过；合并顺序：先合 PR #2（MCP）到 master，再把本分支变基/合入。以下为 MCP 分支原交接，仍有效。
+
 > handoff@feature/experimental-mcp · phase: 实验性单用户 MCP 已部署并启用，等待合并 master · checked: 2026-11-29
 
 - 用户已批准实现、部署到 Tencent-old、启用自己的账号，并按验收建议收尾合并。

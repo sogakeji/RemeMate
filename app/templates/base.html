@@ -273,6 +273,52 @@
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(utterance);
       });
+
+      // 复习卡：一键显示答案 + 键盘流（空格翻面、1/2/3 评分、P 朗读、← 回看）。
+      // 卡片由 HTMX 整块替换，所以这里用事件委托 + 每次按键时现查 DOM。
+      function revealReviewCard(card) {
+        if (!card || card.getAttribute('data-revealed') === '1') return false;
+        card.setAttribute('data-revealed', '1');
+        card.querySelectorAll('details.definition-item').forEach(function (d) { d.open = true; });
+        card.querySelectorAll('.review-source').forEach(function (s) { s.hidden = false; });
+        var btn = card.querySelector('.review-reveal-btn');
+        if (btn) btn.hidden = true;
+        return true;
+      }
+      document.addEventListener('click', function (e) {
+        var btn = e.target.closest('.review-reveal-btn');
+        if (btn) revealReviewCard(btn.closest('.review-word-card'));
+      });
+      document.addEventListener('toggle', function (e) {
+        // 手动点开任一释义也视为翻面，出处原句一起露出。
+        var d = e.target;
+        if (d.matches && d.matches('details.definition-item') && d.open) {
+          revealReviewCard(d.closest('.review-word-card'));
+        }
+      }, true);
+      document.addEventListener('keydown', function (e) {
+        var root = document.getElementById('review-card');
+        if (!root || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+        var t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        if (root.querySelector('.htmx-request')) return;   // 正在提交，防双击/连按
+        var key = e.key;
+        var pick = null;
+        if (key === ' ' || key === 'Enter') {
+          if (t && t.tagName === 'BUTTON') return;          // 让按钮自己的 Enter/空格生效
+          var card = root.querySelector('.review-word-card[data-revealed]');
+          if (card && revealReviewCard(card)) { e.preventDefault(); }
+          return;
+        }
+        if (key === '1' || key === '2' || key === '3') pick = key;
+        else if (key === 'p' || key === 'P') pick = 'speak';
+        else if (key === 'ArrowLeft' || key === 'Backspace') pick = 'back';
+        if (!pick) return;
+        var target = root.querySelector('[data-review-key="' + pick + '"]');
+        if (!target) return;
+        e.preventDefault();
+        target.click();
+      });
     })();
   </script>
   {% block scripts %}{% endblock %}

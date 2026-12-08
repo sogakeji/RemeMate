@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
-from app.services import review_links
+from app.services import review_links, srs
 from tests.helpers import (
     login,
     make_word,
@@ -113,7 +113,8 @@ def test_same_review_attempt_replay_advances_only_once(
     assert first.status_code == 200
     assert replay.status_code == 200
     word, logs = _state(bypass_engine, word_id)
-    assert (word.reps, word.lapses, word.interval) == (1, 0, 1)
+    assert (word.reps, word.lapses, word.interval) == (
+        1, 0, srs.EASY_FIRST_INTERVAL)
     assert logs == [(5, "review")]
 
 
