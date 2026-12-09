@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import text
 
-from app.services import notifications, review_links, words as words_svc
+from app.services import notifications, review_links, srs, words as words_svc
 from tests.helpers import provision_user
 
 
@@ -324,7 +324,7 @@ def test_bark_review_link_opens_public_card_and_records_grade(
             WHERE w.id = :word_id
             """
         ), {"word_id": word_id}).fetchone()
-    assert row == (1, 1, 5, "bark")
+    assert row == (1, srs.EASY_FIRST_INTERVAL, 5, "bark")
 
 
 def test_bark_review_link_is_single_use_for_grading(

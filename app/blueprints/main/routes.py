@@ -19,6 +19,8 @@ from app.i18n import (SUPPORTED_UI_LOCALES, get_ui_locale, set_ui_locale,
 from app.services import public_content
 from app.services import words as words_svc
 from app.services import review_stories as review_stories_svc
+from app.services import review_card as review_card_svc
+from app.services import momentum as momentum_svc
 
 bp = Blueprint("main", __name__)
 
@@ -102,6 +104,8 @@ def index():
         ),
         review_story_summary=review_story_summary,
         stats=words_svc.get_stats(current_user.id),
+        **(review_card_svc.card_context(current_user.id, word, lang)
+           if lang is not None else {}),
     )
 
 
@@ -151,6 +155,7 @@ def settings():
                            timezone_choices=words_svc._TIMEZONE_CHOICES,
                            notification_settings=words_svc.get_notification_settings(
                                current_user.id),
+                           daily_goal=momentum_svc.get_daily_goal(current_user.id),
                            selected_ui_locale=get_ui_locale())
 
 
@@ -166,6 +171,9 @@ def _save_settings_from_form():
             raise ValueError("unsupported UI locale")
         current_user.settings.ui_locale = ui_locale
         session["ui_locale"] = ui_locale
+    if (request.form.get("daily_goal") or "").strip():
+        momentum_svc.set_daily_goal(current_user.id,
+                                    request.form.get("daily_goal").strip())
     if timezone_form_present:
         words_svc.set_timezone(current_user.id,
                                request.form.get("timezone", "").strip())

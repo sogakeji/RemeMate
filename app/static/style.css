@@ -3591,3 +3591,151 @@ button.review-story-term:focus-visible {
         justify-content: center;
     }
 }
+
+/* ---- 学习闭环 v2：动力条 / 翻面 / 间隔预告 / 完成页 / 阅读器即学 ---- */
+.momentum-strip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin: 0 auto 14px;
+    padding: 8px 14px;
+    max-width: 520px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    background: var(--card-bg);
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+.momentum-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.momentum-item strong { color: var(--text-color); font-weight: 600; }
+.momentum-unit { font-size: 12px; }
+.momentum-streak.at-risk strong { color: var(--danger-color); }
+.momentum-goal { gap: 8px; }
+.momentum-bar {
+    display: inline-block;
+    width: 96px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border-color);
+    overflow: hidden;
+}
+.momentum-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--primary-color);
+    transition: width 0.3s ease;
+}
+.momentum-strip.goal-met .momentum-bar-fill { background: var(--success-color); }
+
+.review-reveal-btn {
+    display: block;
+    margin: 4px auto 8px;
+    padding: 8px 20px;
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 14px;
+    cursor: pointer;
+}
+.review-reveal-btn:hover { color: var(--primary-color); border-color: var(--primary-color); }
+/* 作者样式的 display 会盖过 [hidden]，翻面后必须真的消失。 */
+.review-reveal-btn[hidden],
+.review-source[hidden],
+.lookup-sentence-tools button[hidden],
+.lookup-learned-note[hidden] { display: none; }
+.review-reveal-btn kbd,
+.review-shortcuts kbd {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 11px;
+    padding: 1px 5px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    margin-left: 4px;
+}
+.review-source {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--primary-color);
+    background: var(--table-header-bg);
+    border-radius: 6px;
+    font-size: 14px;
+}
+.review-source-title { color: var(--text-secondary); font-size: 12px; margin-bottom: 4px; }
+.review-source-sentence { margin: 0; line-height: 1.6; }
+.inline-speak {
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 0 2px;
+    opacity: 0.7;
+}
+.inline-speak:hover, .inline-speak.playing { opacity: 1; }
+
+.srs-btn { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.srs-interval { font-size: 11px; font-weight: 400; opacity: 0.85; margin-top: 2px; }
+.review-shortcuts {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 10px;
+}
+@media (hover: none) { .review-shortcuts { display: none; } }
+
+.review-done-stats {
+    display: flex;
+    justify-content: center;
+    gap: 28px;
+    margin: 18px 0 6px;
+}
+.review-done-stats div { display: flex; flex-direction: column; align-items: center; }
+.review-done-stats strong { font-size: 22px; color: var(--text-color); }
+.review-done-stats span { font-size: 12px; color: var(--text-secondary); }
+.review-done-hint { text-align: center; color: var(--text-secondary); font-size: 14px; margin: 6px 0 0; }
+.review-next-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-top: 18px;
+}
+.next-step {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    color: var(--text-color);
+    text-decoration: none;
+    transition: border-color 0.2s, transform 0.2s;
+}
+.next-step:hover { border-color: var(--primary-color); transform: translateY(-1px); }
+.next-step strong { display: block; font-size: 14px; }
+.next-step small { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+@media (max-width: 520px) {
+    .momentum-strip { gap: 10px; font-size: 13px; padding: 6px 10px; }
+    .momentum-bar { width: 56px; }
+    .srs-grade-group { gap: 8px; }
+    .srs-btn { padding: 10px 16px; flex: 1; }
+}
+
+/* 阅读器查词卡：立即学习 / 原句朗读 / 跟读 */
+.lookup-actions { display: flex; gap: 8px; }
+.lookup-actions .btn { flex: 1; }
+.lookup-sentence-tools { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.lookup-sentence-tools button {
+    border: 1px solid var(--border-color);
+    background: var(--card-bg);
+    color: var(--text-color);
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+.lookup-sentence-tools button.recording { border-color: var(--danger-color); color: var(--danger-color); }
+.lookup-sentence-tools button:disabled { opacity: 0.5; cursor: default; }
+.lookup-learned-note { font-size: 13px; color: var(--success-color); margin: 8px 0 0; }
+mark.learning-word { background: rgba(74, 108, 247, 0.14); color: inherit; border-radius: 2px; }

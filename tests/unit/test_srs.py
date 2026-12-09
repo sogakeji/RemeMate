@@ -66,3 +66,38 @@ def test_pass_sets_future_due():
     srs.grade(w, 3, now=now)
     assert w.due_date == now + timedelta(days=6)
     assert w.last_review == now
+
+
+def test_easy_on_new_word_graduates_with_bonus():
+    w = _word(reps=0)
+    srs.grade(w, 5)
+    assert w.interval == srs.EASY_FIRST_INTERVAL
+    assert w.reps == 1
+
+
+def test_easy_on_second_pass_uses_bonus_interval():
+    w = _word(reps=1, interval=srs.EASY_FIRST_INTERVAL)
+    srs.grade(w, 5)
+    assert w.interval == srs.EASY_SECOND_INTERVAL
+
+
+def test_preview_matches_grade_without_mutating():
+    for kw in (dict(reps=0), dict(reps=1, interval=1),
+               dict(reps=3, interval=16, ease=2.3)):
+        w = _word(**kw)
+        before = dict(vars(w))
+        previews = srs.preview(w)
+        assert vars(w) == before
+        for button, quality in srs.BUTTON_TO_QUALITY.items():
+            graded = _word(**kw)
+            now = datetime(2026, 12, 8, 12, 0, 0)
+            srs.grade(graded, quality, now=now)
+            assert graded.due_date - now == previews[button]
+
+
+def test_humanize_interval():
+    assert srs.humanize_interval(timedelta(minutes=10)) == "10分钟"
+    assert srs.humanize_interval(timedelta(days=1)) == "1天"
+    assert srs.humanize_interval(timedelta(days=21)) == "3周"
+    assert srs.humanize_interval(timedelta(days=90)) == "3个月"
+    assert srs.humanize_interval(timedelta(days=1), "en") == "1d"

@@ -1,17 +1,37 @@
-<div id="review-card">
+<div id="review-card"{% if word and not is_previous %} data-review-active="1"{% endif %}>
+{% if momentum and not is_previous %}
+  {# 动力条：连续天数 / 今日目标 / 待复习。随每次评分的 HTMX 片段一起刷新。 #}
+  <div class="momentum-strip{% if momentum.goal_met %} goal-met{% endif %}" aria-live="polite">
+    <span class="momentum-item momentum-streak{% if momentum.streak_at_risk %} at-risk{% endif %}"
+          title="{% if momentum.streak_at_risk %}{{ _('momentum.streak_at_risk') }}{% else %}{{ _('momentum.best_streak', count=momentum.best_streak) }}{% endif %}">
+      <span aria-hidden="true">🔥</span>
+      <strong>{{ momentum.streak_days }}</strong><span class="momentum-unit">{{ _('momentum.days') }}</span>
+    </span>
+    <span class="momentum-item momentum-goal" title="{{ _('momentum.goal_title') }}">
+      <span class="momentum-bar" role="progressbar" aria-valuemin="0" aria-valuemax="{{ momentum.daily_goal }}"
+            aria-valuenow="{{ momentum.reviewed_today }}" aria-label="{{ _('momentum.goal_title') }}">
+        <span class="momentum-bar-fill" style="width: {{ momentum.goal_percent }}%"></span>
+      </span>
+      <span class="momentum-count"><strong>{{ momentum.reviewed_today }}</strong><span class="momentum-unit"> / {{ momentum.daily_goal }}</span></span>
+    </span>
+    <span class="momentum-item momentum-due" title="{{ _('momentum.due_title') }}">
+      <strong>{{ momentum.due_count }}</strong><span class="momentum-unit">{{ _('momentum.due') }}</span>
+    </span>
+  </div>
+{% endif %}
 {% if word %}
-  <div class="word-card review-word-card">
+  <div class="word-card review-word-card" data-revealed="0">
     <div class="review-card-toolbar">
       <div class="review-card-left-actions">
         {% if is_previous %}
-        <button type="button" class="action-icon-btn" title="{{ _('review.back_to_current') }}" aria-label="{{ _('review.back_to_current') }}"
+        <button type="button" class="action-icon-btn" data-review-key="back" title="{{ _('review.back_to_current') }}" aria-label="{{ _('review.back_to_current') }}"
                 hx-get="{{ url_for('words.current_review_card') }}"
                 hx-target="#review-card" hx-swap="outerHTML">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
         {% elif previous_available %}
-        <button type="button" class="action-icon-btn" title="{{ _('review.back_to_previous') }}" aria-label="{{ _('review.back_to_previous') }}"
+        <button type="button" class="action-icon-btn" data-review-key="back" title="{{ _('review.back_to_previous') }}" aria-label="{{ _('review.back_to_previous') }}"
                 hx-get="{{ url_for('words.previous_review_card') }}"
                 hx-target="#review-card" hx-swap="outerHTML">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -20,7 +40,7 @@
         {% endif %}
       </div>
       <div class="word-actions">
-      <button type="button" class="action-icon-btn speak-action" title="{{ _('review.speak') }}" aria-label="{{ _('review.speak') }}"
+      <button type="button" class="action-icon-btn speak-action" data-review-key="speak" title="{{ _('review.speak') }} (P)" aria-label="{{ _('review.speak') }}"
               data-speak="{{ word.word }}" data-lang="{{ word.word_list.language_code }}">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
@@ -49,16 +69,35 @@
       </div>
     </div>
     <p class="card-word">{{ word.word }}</p>
+    {% if word.definitions or reading_source %}
+    <button type="button" class="review-reveal-btn" data-review-key="reveal">
+      {{ _('review.reveal') }} <kbd>{{ _('review.key_space') }}</kbd>
+    </button>
+    {% endif %}
     {% for d in word.definitions %}
       <details class="definition-item"><summary>{{ _('review.show_definition') }}</summary>
         <p>
-          <span class="part-of-speech">{{ d.part_of_speech }}</span>
-          <span class="meaning">{{ d.meaning }}</span>
-          {% if d.example %}<br><span class="example">{{ d.example }}</span>{% endif %}
+          {% if d.part_of_speech %}<span class="part-of-speech">{{ d.part_of_speech }}</span>{% endif %}
+          {% if d.meaning %}<span class="meaning">{{ d.meaning }}</span>{% endif %}
+          {% if d.example %}{% if d.part_of_speech or d.meaning %}<br>{% endif %}<span class="example">{{ d.example }}</span>
+            <button type="button" class="inline-speak" data-speak="{{ d.example }}" data-lang="{{ word.word_list.language_code }}"
+                    title="{{ _('review.speak_sentence') }}" aria-label="{{ _('review.speak_sentence') }}">🔊</button>
+          {% endif %}
           {% if d.note %}<br><span class="note">{{ d.note }}</span>{% endif %}
         </p>
       </details>
     {% endfor %}
+    {% if reading_source %}
+      <div class="review-source" hidden>
+        <div class="review-source-title">📖 {{ _('review.from_reading', title=reading_source.title) }}</div>
+        {% if reading_source.source_example and not reading_source.duplicate %}
+        <p class="review-source-sentence">{{ reading_source.source_example }}
+          <button type="button" class="inline-speak" data-speak="{{ reading_source.source_example }}" data-lang="{{ word.word_list.language_code }}"
+                  title="{{ _('review.speak_sentence') }}" aria-label="{{ _('review.speak_sentence') }}">🔊</button>
+        </p>
+        {% endif %}
+      </div>
+    {% endif %}
     {% if not word.definitions %}
       <p style="text-align:center;color:var(--text-secondary);">{{ _('review.no_definition') }}</p>
     {% endif %}
@@ -67,20 +106,21 @@
   <div class="srs-grade-group">
     {% set grade_url = url_for('words.grade', word_id=word.id) %}
     {% set attempt_version = word.due_date.isoformat(timespec='microseconds') %}
-    <button class="srs-btn srs-forgot" hx-post="{{ grade_url }}" hx-vals='{"button":"forgot","expected_due_at":"{{ attempt_version }}"}'
-            hx-target="#review-card" hx-swap="outerHTML">{{ _('review.forgot') }}</button>
-    <button class="srs-btn srs-fuzzy" hx-post="{{ grade_url }}" hx-vals='{"button":"fuzzy","expected_due_at":"{{ attempt_version }}"}'
-            hx-target="#review-card" hx-swap="outerHTML">{{ _('review.fuzzy') }}</button>
-    <button class="srs-btn srs-known" hx-post="{{ grade_url }}" hx-vals='{"button":"easy","expected_due_at":"{{ attempt_version }}"}'
-            hx-target="#review-card" hx-swap="outerHTML">{{ _('review.known') }}</button>
+    <button class="srs-btn srs-forgot" data-review-key="1" hx-post="{{ grade_url }}" hx-vals='{"button":"forgot","expected_due_at":"{{ attempt_version }}"}'
+            hx-target="#review-card" hx-swap="outerHTML">{{ _('review.forgot') }}{% if interval_labels %}<small class="srs-interval">{{ interval_labels.forgot }}</small>{% endif %}</button>
+    <button class="srs-btn srs-fuzzy" data-review-key="2" hx-post="{{ grade_url }}" hx-vals='{"button":"fuzzy","expected_due_at":"{{ attempt_version }}"}'
+            hx-target="#review-card" hx-swap="outerHTML">{{ _('review.fuzzy') }}{% if interval_labels %}<small class="srs-interval">{{ interval_labels.fuzzy }}</small>{% endif %}</button>
+    <button class="srs-btn srs-known" data-review-key="3" hx-post="{{ grade_url }}" hx-vals='{"button":"easy","expected_due_at":"{{ attempt_version }}"}'
+            hx-target="#review-card" hx-swap="outerHTML">{{ _('review.known') }}{% if interval_labels %}<small class="srs-interval">{{ interval_labels.easy }}</small>{% endif %}</button>
   </div>
+  <p class="review-shortcuts">{{ _('review.shortcuts') }}</p>
   {% endif %}
 {% else %}
-  <div class="word-card review-word-card">
+  <div class="word-card review-word-card review-done-card">
     {% if previous_available %}
     <div class="review-card-toolbar">
       <div class="review-card-left-actions">
-        <button type="button" class="action-icon-btn" title="{{ _('review.back_to_previous') }}" aria-label="{{ _('review.back_to_previous') }}"
+        <button type="button" class="action-icon-btn" data-review-key="back" title="{{ _('review.back_to_previous') }}" aria-label="{{ _('review.back_to_previous') }}"
                 hx-get="{{ url_for('words.previous_review_card') }}"
                 hx-target="#review-card" hx-swap="outerHTML">
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -91,9 +131,41 @@
     {% endif %}
     <p class="card-word">🎉</p>
     <p style="text-align:center;color:var(--text-secondary);">{{ _('review.complete') }}</p>
+    {% if momentum %}
+    <div class="review-done-stats">
+      {% if momentum.reviewed_today %}
+      <div><strong>{{ momentum.reviewed_today }}</strong><span>{{ _('review.done_reviewed') }}</span></div>
+      {% endif %}
+      {% if momentum.streak_days %}
+      <div><strong>🔥 {{ momentum.streak_days }}</strong><span>{{ _('review.done_streak') }}</span></div>
+      {% endif %}
+      {% if momentum.retention is not none %}
+      <div><strong>{{ (momentum.retention * 100) | round | int }}%</strong><span>{{ _('review.done_retention') }}</span></div>
+      {% endif %}
+    </div>
+    {% if momentum.reviewed_today and not momentum.goal_met %}
+    <p class="review-done-hint">{{ _('review.done_goal_gap', count=momentum.daily_goal - momentum.reviewed_today) }}</p>
+    {% elif momentum.goal_met %}
+    <p class="review-done-hint">{{ _('review.done_goal_met') }}</p>
+    {% endif %}
+    {% if next_due_label %}
+    <p class="review-done-hint">{{ _('review.next_due', when=next_due_label) }}</p>
+    {% endif %}
+    {% endif %}
     <p style="text-align:center;color:var(--text-secondary);font-size:13px;margin-top:8px;">
       {{ _('review.lapse_hint') }}
     </p>
+    <div class="review-next-steps">
+      <a class="next-step" href="{{ url_for('reading.index') }}">
+        <span aria-hidden="true">📖</span><span><strong>{{ _('review.next_read') }}</strong><small>{{ _('review.next_read_desc') }}</small></span>
+      </a>
+      <a class="next-step" href="{{ url_for('practice.index') }}">
+        <span aria-hidden="true">🎧</span><span><strong>{{ _('review.next_practice') }}</strong><small>{{ _('review.next_practice_desc') }}</small></span>
+      </a>
+      <a class="next-step" href="{{ url_for('words.add_center') }}">
+        <span aria-hidden="true">➕</span><span><strong>{{ _('review.next_add') }}</strong><small>{{ _('review.next_add_desc') }}</small></span>
+      </a>
+    </div>
     <div class="button-group" style="margin-top:20px;">
       <a class="btn success" href="{{ url_for('words.lists') }}">{{ _('review.back_to_library') }}</a>
     </div>

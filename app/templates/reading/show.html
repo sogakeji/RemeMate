@@ -163,7 +163,118 @@ var ReaderAddCandidate = (function () {
     if (countAsAdded && window._readerStatsAdd) window._readerStatsAdd();
   }
 
-  return { add: add };
+  // 立即学习：一步入库（带原句），不经过候选审核。
+  function learn(btn) {
+    var lookupId = btn.getAttribute('data-learn-lookup-id');
+    var term = btn.getAttribute('data-term');
+    var card = btn.closest('.lookup-card');
+    var note = card && card.querySelector('.lookup-learned-note');
+    var original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '...';
+
+    var form = new FormData();
+    form.append('csrf_token', csrf);
+    fetch('/reading/lookups/' + lookupId + '/learn', {
+      method: 'POST',
+      body: form,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      feedback.textContent = data.message || '';
+      feedback.style.display = '';
+      if (data.ok) {
+        if (window._readerMarkLearning) window._readerMarkLearning(term);
+        if (window._readerStatsAdd) window._readerStatsAdd();
+        if (note) { note.textContent = data.message; note.hidden = false; }
+        setTimeout(_closeLookupCard, 900);
+      } else {
+        btn.textContent = data.message || READER_I18N.existingShort;
+        setTimeout(function () { btn.disabled = false; btn.textContent = original; }, 1500);
+      }
+    })
+    .catch(function (err) {
+      console.error('learn-now failed:', err);
+      btn.disabled = false;
+      btn.textContent = original;
+    });
+  }
+
+  return { add: add, learn: learn };
+})();
+</script>
+<script>
+// 跟读（shadowing）：慢速朗读原句 / 录一遍自己 / 回放。录音只在本页内存里，不上传。
+(function () {
+  var langMap = { fr: 'fr-FR', en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' };
+  var recorder = null, chunks = [], lastUrl = null;
+
+  function speak(text, lang, rate) {
+    if (!window.speechSynthesis || !text) return;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = langMap[lang] || 'en-US';
+    u.rate = rate || 1;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  }
+
+  function stopRecording() {
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  }
+
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-shadow]');
+    if (!btn) return;
+    var tools = btn.closest('.lookup-sentence-tools');
+    if (!tools) return;
+    var mode = btn.getAttribute('data-shadow');
+    var sentence = tools.getAttribute('data-sentence');
+    var lang = tools.getAttribute('data-lang');
+
+    if (mode === 'slow') { speak(sentence, lang, 0.6); return; }
+    if (mode === 'play') {
+      if (lastUrl) new Audio(lastUrl).play();
+      return;
+    }
+    if (mode !== 'record') return;
+    if (recorder && recorder.state === 'recording') { stopRecording(); return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) {
+      btn.textContent = btn.getAttribute('data-label-unavailable');
+      btn.disabled = true;
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      chunks = [];
+      recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = function (ev) { if (ev.data.size) chunks.push(ev.data); };
+      recorder.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        btn.classList.remove('recording');
+        btn.textContent = btn.getAttribute('data-label-record');
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = URL.createObjectURL(new Blob(chunks, { type: recorder.mimeType }));
+        var play = tools.querySelector('[data-shadow="play"]');
+        if (play) play.hidden = false;
+      };
+      recorder.start();
+      btn.classList.add('recording');
+      btn.textContent = btn.getAttribute('data-label-stop');
+      // 最长 20 秒，忘了停也不会一直占着麦克风。
+      setTimeout(stopRecording, 20000);
+    }).catch(function () {
+      btn.textContent = btn.getAttribute('data-label-unavailable');
+      btn.disabled = true;
+    });
+  });
+
+  // 关闭查词卡时一并停止录音，释放麦克风。
+  var layer = document.getElementById('lookup-card-layer');
+  if (layer && window.MutationObserver) {
+    new MutationObserver(function () {
+      if (layer.style.display === 'none') stopRecording();
+    }).observe(layer, { attributes: true, attributeFilter: ['style'] });
+  }
 })();
 </script>
 <script>
@@ -271,6 +382,14 @@ var ReaderAddCandidate = (function () {
     }
   }
   window._readerStatsAdd = function () { addedCount++; updateStats(); };
+  // 立即学习成功后：本篇里这个词的「查过」标记改成「已在词库」样式。
+  window._readerMarkLearning = function (term) {
+    var needle = (term || '').toLowerCase();
+    KNOWN_WORDS.push(term);
+    readerText.querySelectorAll('mark.looked-up').forEach(function (m) {
+      if (m.textContent.toLowerCase() === needle) m.className = 'known-word';
+    });
+  };
 
   function _loadPref(key, fallback) {
     try { var v = localStorage.getItem('reader:' + key); return v !== null ? v : fallback; }
@@ -657,7 +776,11 @@ var ReaderAddCandidate = (function () {
     if (layer.style.display !== 'block') return;
     if (e.key === 'Escape') { layer.style.display = 'none'; return; }
     if (e.key === 'Enter') {
-      var addBtn = layer.querySelector('button[data-lookup-id]');
+      // Enter = 立即学习（主操作）；Shift+Enter = 先放候选。
+      var addBtn = e.shiftKey
+        ? layer.querySelector('button[data-lookup-id]')
+        : (layer.querySelector('button[data-learn-lookup-id]')
+           || layer.querySelector('button[data-lookup-id]'));
       if (addBtn && !addBtn.disabled) addBtn.click();
     }
   });

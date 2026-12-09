@@ -550,58 +550,87 @@ def commit_intake_source(user_id, source_id) -> int:
 
     committed = 0
     for c in accepted:
-        identity = words_svc.normalize_word_identity(c.word)
-        if identity in existing:        # 静默去重
-            conflict = (
-                Word.query
-                .filter(
-                    Word.list_id == source.word_list_id,
-                    db.func.lower(db.func.btrim(Word.word)) == identity,
-                )
-                .first()
-            )
-            if conflict is not None:
-                c.word_id = conflict.id
-            continue
-        try:
-            with db.session.begin_nested():
-                word = Word(list_id=source.word_list_id, word=c.word.strip(),
-                            due_date=utc_now(), interval=1, ease=2.5,
-                            reps=0, lapses=0)
-                db.session.add(word)
-                db.session.flush()
-                if source.source_type == "sessionpad":
-                    example = (
-                        c.example
-                        if c.example and c.example.strip()
-                        else None
-                    )
-                else:
-                    example = c.source_example or c.example
-                if any([c.meaning, c.part_of_speech, example, c.note]):
-                    db.session.add(Definition(
-                        word_id=word.id, part_of_speech=c.part_of_speech,
-                        meaning=c.meaning, example=example, note=c.note))
-                c.word_id = word.id
-                db.session.flush()
-        except IntegrityError:
-            conflict = (Word.query
-                        .filter(
-                            Word.list_id == source.word_list_id,
-                            db.func.lower(db.func.btrim(Word.word)) == identity,
-                        ).first())
-            if conflict is None:
-                raise
-            c.word_id = conflict.id
-            existing.add(identity)
-            continue
-        existing.add(identity)
-        committed += 1
+        if _commit_candidate_word(source, c, existing):
+            committed += 1
 
     source.accepted_count = committed
     source.completed_at = utc_now()
     db.session.commit()
     return committed
+
+
+def _commit_candidate_word(source, c, existing: set) -> bool:
+    """把一个已接受候选写成 Word + Definition（不 commit）。
+
+    同词表已有同词时只回填 c.word_id 并返回 False；新建返回 True。
+    ``existing`` 是该词表已有词的 identity 集合，会被就地更新。
+    """
+    identity = words_svc.normalize_word_identity(c.word)
+    if identity in existing:        # 静默去重
+        conflict = (
+            Word.query
+            .filter(
+                Word.list_id == source.word_list_id,
+                db.func.lower(db.func.btrim(Word.word)) == identity,
+            )
+            .first()
+        )
+        if conflict is not None:
+            c.word_id = conflict.id
+        return False
+    try:
+        with db.session.begin_nested():
+            word = Word(list_id=source.word_list_id, word=c.word.strip(),
+                        due_date=utc_now(), interval=1, ease=2.5,
+                        reps=0, lapses=0)
+            db.session.add(word)
+            db.session.flush()
+            if source.source_type == "sessionpad":
+                example = (
+                    c.example
+                    if c.example and c.example.strip()
+                    else None
+                )
+            else:
+                example = c.source_example or c.example
+            if any([c.meaning, c.part_of_speech, example, c.note]):
+                db.session.add(Definition(
+                    word_id=word.id, part_of_speech=c.part_of_speech,
+                    meaning=c.meaning, example=example, note=c.note))
+            c.word_id = word.id
+            db.session.flush()
+    except IntegrityError:
+        conflict = (Word.query
+                    .filter(
+                        Word.list_id == source.word_list_id,
+                        db.func.lower(db.func.btrim(Word.word)) == identity,
+                    ).first())
+        if conflict is None:
+            raise
+        c.word_id = conflict.id
+        existing.add(identity)
+        return False
+    existing.add(identity)
+    return True
+
+
+def commit_single_candidate(user_id, candidate_id) -> tuple[WordCandidate | None, bool]:
+    """接受并立刻入库一个候选（阅读器「立即学习」）。返回 (候选, 是否新建了词)。
+
+    不动 source.completed_at：同一篇文档里其余候选仍可走候选审核页批量处理。
+    """
+    c = _get_candidate(user_id, candidate_id)
+    if c is None:
+        return None, False
+    source = get_source(user_id, c.source_id)
+    if source is None:
+        return None, False
+    c.status = "accepted"
+    created = _commit_candidate_word(source, c, _existing_words(source.word_list_id))
+    if created:
+        source.accepted_count = (source.accepted_count or 0) + 1
+    db.session.commit()
+    return c, created
 
 
 def commit_all(user_id, source_id) -> int:

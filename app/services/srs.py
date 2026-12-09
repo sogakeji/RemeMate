@@ -19,6 +19,12 @@ BUTTON_TO_QUALITY = {"forgot": 2, "fuzzy": 3, "easy": 5}
 # 队列队首移开，让本轮先转去复习其他到期词，稍后再回到这张 lapse 牌。
 LAPSE_MIN_DELAY = timedelta(minutes=10)
 
+# 「秒记起」毕业奖励：标准 SM-2 前两次通过固定 1 天 / 6 天，与按哪个按钮无关，
+# 导致从阅读里收进来的熟词也要明天、6 天后各刷一遍。easy 直接跳到更长的毕业区间；
+# 第三次起仍按 interval × ease 增长（easy 本身已抬高 ease）。
+EASY_FIRST_INTERVAL = 4
+EASY_SECOND_INTERVAL = 10
+
 
 def quality_from_button(button: str) -> int:
     try:
@@ -45,14 +51,56 @@ def grade(word, quality: int, now: datetime | None = None):
         word.lapses = (word.lapses or 0) + 1
         word.due_date = now + LAPSE_MIN_DELAY
     else:
-        if word.reps == 0:
-            word.interval = 1
-        elif word.reps == 1:
-            word.interval = 6
-        else:
-            word.interval = round(word.interval * word.ease)
+        word.interval = _pass_interval(word.reps, word.interval, word.ease, quality)
         word.reps += 1
         word.due_date = now + timedelta(days=word.interval)
 
     word.last_review = now
     return word
+
+
+def _pass_interval(reps: int, interval: int, ease: float, quality: int) -> int:
+    """通过（quality >= 3）后的新区间（天）。ease 须为本次更新后的值。"""
+    if reps == 0:
+        return EASY_FIRST_INTERVAL if quality >= 5 else 1
+    if reps == 1:
+        return EASY_SECOND_INTERVAL if quality >= 5 else 6
+    return max(1, round(interval * ease))
+
+
+def preview(word) -> dict[str, timedelta]:
+    """不修改 word，返回三个按钮各自的下次到期间隔，供按钮上预告。"""
+    out = {}
+    for button, quality in BUTTON_TO_QUALITY.items():
+        if quality < 3:
+            out[button] = LAPSE_MIN_DELAY
+            continue
+        ease = _next_ease(word.ease, quality)
+        days = _pass_interval(word.reps or 0, word.interval or 1, ease, quality)
+        out[button] = timedelta(days=days)
+    return out
+
+
+def humanize_interval(delta: timedelta, locale: str = "zh") -> str:
+    """把间隔压成按钮角标：10分 / 1天 / 3周 / 2月 / 1.5年。"""
+    # 四舍五入而非截断：「距到期还有 3 天 23 小时 59 分」应显示 4 天。
+    seconds = delta.total_seconds()
+    minutes = max(1, round(seconds / 60))
+    zh = locale == "zh"
+    if minutes < 60:
+        return f"{minutes}分钟" if zh else f"{minutes}m"
+    if minutes < 60 * 24 - 30:
+        hours = max(1, round(minutes / 60))
+        return f"{hours}小时" if zh else f"{hours}h"
+    days = max(1, round(seconds / 86400))
+    if days < 14:
+        return f"{days}天" if zh else f"{days}d"
+    if days < 60:
+        weeks = round(days / 7)
+        return f"{weeks}周" if zh else f"{weeks}w"
+    if days < 365:
+        months = round(days / 30)
+        return f"{months}个月" if zh else f"{months}mo"
+    years = round(days / 365, 1)
+    years_txt = f"{years:g}"
+    return f"{years_txt}年" if zh else f"{years_txt}y"

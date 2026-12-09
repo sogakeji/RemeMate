@@ -229,6 +229,34 @@ def _source_for_document(user_id: int, document: ReadingDocument, word_list_id: 
     return source
 
 
+def learn_lookup_now(user_id: int, lookup_id: int) -> dict[str, Any]:
+    """阅读器「立即学习」：查词结果一步入库，带原句，马上进入复习队列。
+
+    复用候选链路（来源、去重、出处都和「加入候选」一致），只是把这个候选
+    直接接受并写成 Word。词库已有该词时返回 existing-word，不重复建词。
+    """
+    from app.services import intake as intake_svc
+
+    result = add_lookup_to_candidate(user_id, lookup_id)
+    if result["state"] == "existing-word":
+        return result
+    candidate, created = intake_svc.commit_single_candidate(
+        user_id, result["candidate_id"])
+    if candidate is None or candidate.word_id is None:
+        raise ReadingNotFound("reading candidate not found")
+    if not created:
+        # 同一查词再点一次，或候选早已入库：如实告知，不假装又学了一个。
+        return {"state": "existing-word", "word_id": candidate.word_id,
+                "source_id": result.get("source_id"), "term": candidate.word}
+    return {
+        "state": "learned",
+        "word_id": candidate.word_id,
+        "candidate_id": candidate.id,
+        "source_id": result.get("source_id"),
+        "term": candidate.word,
+    }
+
+
 def _create_candidate(user_id: int, source: IntakeSource, item: dict[str, Any]) -> WordCandidate:
     word = (item.get("word") or "").strip()
     if not word:

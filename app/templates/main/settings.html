@@ -189,6 +189,31 @@
 
       <div class="settings-row">
         <div class="settings-copy">
+          <div class="settings-title">{{ _('settings.daily_goal') }}</div>
+          <div class="settings-value">
+            <span class="settings-chip">{{ daily_goal }}</span>
+          </div>
+        </div>
+        <button type="button" class="btn default settings-edit"
+                data-settings-toggle="daily-goal-panel">{{ _('common.edit') }}</button>
+        <div class="settings-panel" id="daily-goal-panel">
+          <div class="settings-options">
+            <div class="form-group">
+              <label class="form-label" for="daily_goal">{{ _('settings.daily_goal') }}</label>
+              <input id="daily_goal" class="form-control" type="number" name="daily_goal"
+                     min="1" max="500" step="1" value="{{ daily_goal }}">
+              <small class="settings-option-note">{{ _('settings.daily_goal_hint') }}</small>
+            </div>
+          </div>
+          <div class="settings-actions">
+            <button type="button" class="btn default settings-cancel">{{ _('common.cancel') }}</button>
+            <button type="submit" class="btn primary">{{ _('common.confirm') }}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <div class="settings-copy">
           <div class="settings-title">{{ _('settings.bark_push') }}</div>
           <div class="settings-value">
             {% if notification_settings.bark_url %}

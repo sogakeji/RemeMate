@@ -28,13 +28,33 @@
   <div style="background:var(--surface, #f7f7f9);border-radius:8px;padding:10px;margin-bottom:12px;">
     <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">{{ _('reading.context') }}</div>
     <p style="margin:0;font-size:14px;line-height:1.6;">{{ lookup.context_sentence }}</p>
+    {# 跟读：TTS 原句 → 自己录一遍 → 回放对比。录音只留在浏览器内存，不上传。 #}
+    <div class="lookup-sentence-tools" data-sentence="{{ lookup.context_sentence }}" data-lang="{{ lookup.language_code }}">
+      <button type="button" data-speak="{{ lookup.context_sentence }}" data-lang="{{ lookup.language_code }}">{{ _('reading.speak_sentence') }}</button>
+      <button type="button" data-shadow="slow">{{ _('reading.speak_slow') }}</button>
+      <button type="button" data-shadow="record"
+              data-label-record="{{ _('reading.shadow_record') }}"
+              data-label-stop="{{ _('reading.shadow_stop') }}"
+              data-label-unavailable="{{ _('reading.shadow_unavailable') }}">{{ _('reading.shadow_record') }}</button>
+      <button type="button" data-shadow="play" hidden>{{ _('reading.shadow_play') }}</button>
+    </div>
   </div>
   {% endif %}
 
-  <button type="button" class="btn primary" style="width:100%;"
-          data-lookup-id="{{ lookup.id }}"
-          data-term="{{ lookup.term }}"
-          onclick="ReaderAddCandidate.add(this)">
-    {{ _('reading.add_learning') }}
-  </button>
+  <div class="lookup-actions">
+    <button type="button" class="btn primary"
+            title="{{ _('reading.learn_now_title') }}"
+            data-learn-lookup-id="{{ lookup.id }}"
+            data-term="{{ lookup.term }}"
+            onclick="ReaderAddCandidate.learn(this)">
+      {{ _('reading.learn_now') }}
+    </button>
+    <button type="button" class="btn default"
+            data-lookup-id="{{ lookup.id }}"
+            data-term="{{ lookup.term }}"
+            onclick="ReaderAddCandidate.add(this)">
+      {{ _('reading.add_candidate_short') }}
+    </button>
+  </div>
+  <p class="lookup-learned-note" role="status" aria-live="polite" hidden></p>
 </div>
